@@ -1,0 +1,1248 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>داشبورد - صرافی نورزاد</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;700;900&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet">
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
+
+    <style>
+        :root {
+            --navy: #001F3F;
+            --navy-light: #003366;
+            --white: #FFFFFF;
+            --gray-light: #F8FAFC;
+            --gray-border: #E2E8F0;
+            --db-bg: #EEF2F6;
+            --db-sidebar: var(--navy);
+            --db-sidebar-hover: var(--navy-light);
+            --c1: var(--navy);
+            --c2: var(--navy-light);
+            --br: var(--navy);
+            --gl: rgba(0, 31, 63, 0.15);
+            --txt: #1f2937;
+            --mt: #4b5563;
+            --bd: var(--gray-border);
+            --err: #ef4444;
+            --receipt-bg: #000000;
+            --receipt-gold: #d97706;
+            --receipt-gold-light: #fbbf24;
+            --pdf-primary: #001F3F;
+            --pdf-secondary: #f1f5f9;
+            --pdf-border: #cbd5e1;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; outline: none; }
+        body { font-family: 'Vazirmatn', sans-serif; background: var(--db-bg); color: var(--txt); min-height: 100vh; user-select: none; }
+
+        .dashboard-layout { display: flex; min-height: 100vh; }
+
+        .sidebar {
+            width: 260px; background: var(--db-sidebar); color: var(--white);
+            display: flex; flex-direction: column; box-shadow: 5px 0 20px rgba(0,0,0,0.2);
+            position: fixed; height: 100vh; right: 0; top: 0; z-index: 100; flex-shrink: 0;
+        }
+        .sidebar-header { padding: 25px 20px; border-bottom: 1px solid rgba(255,255,255,0.1); text-align: center; }
+        .sidebar-header h2 { font-size: 1.4rem; font-weight: 700; }
+        .sidebar-menu { padding: 20px 0; flex: 1; overflow-y: auto; }
+        
+        .menu-item, .menu-link {
+            padding: 15px 25px; display: flex; align-items: center; gap: 12px;
+            cursor: pointer; transition: 0.2s; border-right: 4px solid transparent;
+            color: rgba(255,255,255, 0.7); text-decoration: none;
+            font-family: inherit; font-size: inherit; border-left: none; border-top: none; border-bottom: none;
+            background: transparent; width: 100%; text-align: right;
+        }
+        .menu-item:hover, .menu-link:hover { background: var(--db-sidebar-hover); color: var(--white); }
+        .menu-item:focus-visible, .menu-link:focus-visible { outline: 2px solid var(--white); outline-offset: -2px; }
+        .menu-item.active { background: rgba(255,255,255,0.1); border-right-color: var(--white); color: var(--white); }
+        .menu-item svg, .menu-item .material-symbols-outlined, .menu-link .material-symbols-outlined { width: 22px; height: 22px; font-size: 22px; }
+        .menu-separator { border-top: 1px solid rgba(255,255,255,0.1); margin: 10px 20px; }
+
+        .main-content {
+            flex: 1; margin-right: 260px; background: var(--white); padding: 20px;
+            display: flex; flex-direction: column; justify-content: flex-start;
+            align-items: center; min-height: 100vh; overflow-y: auto;
+        }
+
+        .page-container { 
+            width: 100%; display: none; flex-direction: column; align-items: center;
+            margin-top: auto; margin-bottom: auto; padding-top: 20px; padding-bottom: 20px;
+        }
+        .page-container.active { display: flex; }
+        
+        input, select { 
+            width: 100%; padding: 14px 18px; background: var(--white); 
+            border: 1px solid rgba(255,255,255,0.5);
+            box-shadow: 0 4px 6px rgba(0,0,0,0.04), 0 8px 15px rgba(0,0,0,0.05); 
+            border-radius: 10px; color: var(--txt); font-family: inherit; font-size: 1.1rem; transition: all .3s; 
+        }
+        input:focus, select:focus { border-color: var(--navy); box-shadow: 0 0 0 3px var(--gl), 0 4px 12px rgba(0,31,63, 0.15); }
+        
+        .sel-c { position: relative; width: 100%; }
+        .sel-t { 
+            width: 100%; padding: 14px 18px; background: var(--white); 
+            border: 1px solid rgba(255,255,255,0.5);
+            box-shadow: 0 4px 6px rgba(0,0,0,0.04), 0 8px 15px rgba(0,0,0,0.05);
+            border-radius: 10px; color: var(--txt); font-family: inherit; font-size: 1.1rem;
+            cursor: pointer; text-align: right; display: flex; justify-content: space-between; align-items: center; 
+        }
+        .sel-t::after { content: '▼'; font-size: 10px; color: var(--navy); transition: .2s; }
+        .sel-c.open .sel-t { border-color: var(--navy); box-shadow: 0 0 0 3px var(--gl); }
+        .sel-c.open .sel-t::after { transform: rotate(180deg); }
+        .sel-l { position: absolute; top: 100%; right: 0; left: 0; background: var(--white); border: none; border-radius: 10px; margin-top: 8px; max-height: 250px; overflow-y: auto; display: none; z-index: 20; box-shadow: 0 15px 30px rgba(0,0,0,0.15); }
+        .sel-o { padding: 12px 18px; cursor: pointer; transition: .1s; }
+        .sel-o:hover { background: var(--navy); color: var(--white); }
+        .sel-c.open .sel-l { display: block; }
+
+        .btn-r { display: flex; justify-content: flex-end; gap: 20px; margin-top: auto; padding-top: 15px; width: 100%; }
+        .btn-r button { 
+            flex: 1; justify-content: center; padding: 14px 30px; border-radius: 12px;
+            font-weight: 700; cursor: pointer; transition: all .2s; display: flex; 
+            align-items: center; gap: 10px; font-family: inherit; font-size: 1.1rem; border: none; 
+        }
+        .btn-primary { background: var(--navy); color: var(--white); box-shadow: 0 8px 20px rgba(0, 31, 63, 0.3), 0 4px 6px rgba(0,0,0,0.1); }
+        .btn-primary:hover { transform: translateY(-3px); box-shadow: 0 12px 25px rgba(0, 31, 63, 0.4); background: var(--navy-light); }
+        .btn-secondary { background: var(--white); color: var(--navy); border: 1px solid var(--gray-border); box-shadow: 0 4px 6px rgba(0,0,0,0.05), 0 10px 20px rgba(0,0,0,0.05); }
+        .btn-secondary:hover { transform: translateY(-3px); box-shadow: 0 8px 15px rgba(0,0,0,0.08); background: #fafafa; }
+
+        .sys-msg { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); padding: 15px 30px; border-radius: 50px; color: var(--white); font-weight: 700; z-index: 9999; box-shadow: 0 10px 25px rgba(0,0,0,0.2); display: none; animation: slideDown 0.3s ease-out; font-size: 1.1rem; }
+        .sys-msg.err { background: var(--err); }
+        .sys-msg.suc { background: var(--navy); }
+        @keyframes slideDown { from { top: -50px; opacity: 0; } to { top: 20px; opacity: 1; } }
+
+        #page-remittance .container { max-width: 1300px; width: 100%; }
+        #page-remittance .card-header { background: var(--navy); padding: 25px 40px; border-radius: 20px 20px 0 0; color: var(--white); box-shadow: 0 10px 30px rgba(0,0,0,0.1); }
+        #page-remittance .card-header h1 { font-size: 1.8rem; font-weight: 900; display: flex; align-items: center; gap: 12px; }
+        #page-remittance .card-body { background: var(--white); padding: 40px; border-radius: 0 0 20px 20px; box-shadow: 0 20px 50px rgba(0,0,0,0.08); border: 1px solid rgba(255,255,255,0.5); }
+        #page-remittance .form-grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: 50px; align-items: stretch; }
+        #page-remittance .fld { margin-bottom: 22px; }
+        #page-remittance label { display: flex; align-items: center; gap: 10px; color: var(--mt); font-size: 1.05rem; margin-bottom: 10px; font-weight: 600; }
+        #page-remittance .input-group-row { display: flex; gap: 20px; }
+        #page-remittance .input-group-row > div { flex: 1; }
+        
+        .receipt-box { 
+            background: linear-gradient(135deg, #1f2937, #000000); color: var(--receipt-gold-light); 
+            padding: 45px; border-radius: 20px; border: 2px solid var(--receipt-gold); 
+            box-shadow: 0 25px 50px rgba(0,0,0,0.4), 0 10px 20px rgba(217, 119, 6, 0.15); 
+            position: relative; overflow: hidden; display: flex; flex-direction: column; 
+        }
+        .receipt-box::before { content: ''; position: absolute; top: -50%; left: -50%; width: 200%; height: 200%; background: radial-gradient(circle, rgba(217, 119, 6, 0.1) 0%, transparent 60%); transform: rotate(30deg); }
+        .r-header { text-align: center; border-bottom: 1px solid rgba(217, 119, 6, 0.3); padding-bottom: 25px; margin-bottom: 30px; flex-shrink: 0; position: relative; z-index: 1; }
+        .r-header h3 { font-size: 1.8rem; font-weight: 900; color: #fff; line-height: 1.5; }
+        .r-content { flex: 1; display: flex; flex-direction: column; justify-content: space-around; gap: 15px; position: relative; z-index: 1; }
+        .r-row { display: flex; justify-content: space-between; font-size: 1.4rem; border-bottom: 1px dashed rgba(255,255,255,0.1); padding-bottom: 10px; }
+        .r-label { color: var(--receipt-gold-light); font-weight: 600; }
+        .r-val { font-weight: 700; color: #fff; font-size: 1.5rem; }
+        .r-total { border-top: 2px solid var(--receipt-gold); padding-top: 25px; margin-top: 25px; display: flex; justify-content: space-between; font-weight: 900; font-size: 2rem; color: var(--receipt-gold-light); flex-shrink: 0; position: relative; z-index: 1; }
+        .error-msg { color: var(--err); font-size: 0.9rem; margin-top: 5px; display: none; }
+        .input-error { border-color: var(--err) !important; box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.2); }
+
+        #page-pdf .c { width: 100%; max-width: 1200px; }
+        #page-pdf .crd { background: var(--white); border-radius: 12px; overflow: hidden; box-shadow: 0 15px 40px rgba(0,0,0,0.08); border: none; width: 100%; }
+        #page-pdf .hdr { background: var(--navy); padding: 18px 28px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        #page-pdf .hdr h1 { font-size: 1.4rem; color: var(--white); }
+        #page-pdf .ctx { padding: 20px 25px; }
+        #page-pdf .gd { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-bottom: 20px; }
+        #page-pdf .bx { background: var(--white); border: none; border-radius: 10px; padding: 20px 18px; position: relative; box-shadow: 0 10px 25px rgba(0,0,0,0.05); }
+        #page-pdf .bx-t { position: absolute; top: -10px; right: 18px; background: var(--navy); color: var(--white); padding: 4px 12px; border-radius: 5px; font-size: .8rem; font-weight: 700; box-shadow: 0 4px 8px rgba(0,0,0,0.2); }
+        #page-pdf .fld { margin-bottom: 14px; }
+        #page-pdf label { display: flex; align-items: center; gap: 6px; color: var(--mt); font-size: .9rem; margin-bottom: 6px; font-weight: 600; }
+        #page-pdf .up-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+        #page-pdf .up-b { height: 150px; border: none; border-radius: 10px; display: flex; align-items: center; justify-content: center; cursor: pointer; position: relative; overflow: hidden; transition: .2s; background: var(--white); width: 100%; box-shadow: inset 0 2px 4px rgba(0,0,0,0.05), 0 5px 15px rgba(0,0,0,0.05); }
+        #page-pdf .up-b:hover { border-color: var(--navy); box-shadow: inset 0 2px 4px rgba(0,0,0,0.1), 0 8px 20px rgba(0,31,63,0.1); }
+        #page-pdf .up-b img { width: 100%; height: 100%; object-fit: contain; display: none; }
+        #page-pdf .up-b.act img { display: block; }
+        #page-pdf .up-b.act .ic { display: none; }
+        #page-pdf .ic { font-size: 2rem; color: #9ca3af; }
+        #page-pdf input[type="file"] { display: none; }
+
+        .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); backdrop-filter: blur(5px); display: flex; justify-content: center; align-items: center; z-index: 9999; opacity: 0; visibility: hidden; transition: all .2s; }
+        .modal-overlay.show { opacity: 1; visibility: visible; }
+        .modal-box { background: var(--white); padding: 25px; border-radius: 15px; max-width: 350px; width: 90%; text-align: center; transform: scale(0.9); transition: all .2s; box-shadow: 0 20px 50px rgba(0,0,0,0.3); }
+        .modal-overlay.show .modal-box { transform: scale(1); }
+        .modal-icon { width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--navy); color: var(--navy); display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 1.5rem; margin: 0 auto 15px; }
+        .modal-t { font-size: 1.1rem; font-weight: 800; color: var(--navy); margin-bottom: 8px; }
+        .modal-p { font-size: .9rem; color: var(--mt); margin-bottom: 20px; }
+        .modal-btns { display: flex; gap: 10px; justify-content: center; }
+        .modal-btns button { min-width: 100px; padding: 10px 20px; font-size: .9rem; border-radius: 8px; cursor: pointer; font-family: inherit; font-weight: 600; border: none; }
+
+        #page-pdf .msg { padding: 12px; border-radius: 8px; margin-bottom: 15px; display: none; text-align: center; font-weight: 600; font-size: .9rem; }
+        #page-pdf .msg.e { background: #fee2e2; color: #b91c1c; box-shadow: 0 4px 10px rgba(239, 68, 68, 0.1); }
+        #page-pdf .msg.s { background: #e0f2fe; color: #0c4a6e; box-shadow: 0 4px 10px rgba(14, 165, 233, 0.1); }
+        #page-pdf .err-t { color: #ef4444; font-size: .75rem; margin-top: 3px; display: none; }
+
+        #page-editor { width: 100%; max-width: 1400px; height: 100%; }
+        #page-editor .editor-crd { background: var(--white); border-radius: 15px; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,0.1); display: flex; flex-direction: column; height: calc(100vh - 40px); border: none; width: 100%; }
+        #page-editor .editor-hdr { background: var(--navy); padding: 10px 20px; display: flex; justify-content: flex-start; align-items: center; gap: 10px; flex-shrink: 0; box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+        #page-editor .editor-hdr h1 { font-size: 1.1rem; color: var(--white); display: flex; align-items: center; gap: 8px; }
+        #page-editor .editor-ctx { padding: 10px; flex-grow: 1; display: flex; flex-direction: column; overflow: hidden; gap: 10px; }
+        #page-editor .top-edit-section { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; flex: 0 0 240px; min-height: 0; }
+        #page-editor .edit-bx { background: var(--white); border: none; border-radius: 10px; padding: 10px; position: relative; box-shadow: 0 8px 20px rgba(0,0,0,0.05); display: flex; flex-direction: column; height: 100%; min-height: 0; }
+        #page-editor .edit-bx-t { position: absolute; top: -7px; right: 12px; background: var(--navy); color: var(--white); padding: 2px 8px; border-radius: 4px; font-size: .7rem; font-weight: 700; box-shadow: 0 2px 5px rgba(0,0,0,0.2); z-index: 10; }
+        #page-editor label { display: flex; align-items: center; gap: 4px; color: var(--mt); font-size: .75rem; margin-bottom: 4px; font-weight: 600; }
+        #page-editor .edit-container { position: relative; flex-grow: 1; min-height: 0; border-radius: 8px; overflow: hidden; background: var(--gray-light); box-shadow: inset 0 2px 4px rgba(0,0,0,0.05); }
+        #page-editor .drop-zone { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: var(--gray-light); border: 2px dashed var(--gray-border); border-radius: 6px; display: flex; flex-direction: column; justify-content: center; align-items: center; transition: .3s; color: var(--mt); cursor: pointer; z-index: 1; }
+        #page-editor .drop-zone:hover { border-color: var(--navy); background: #f0f4f8; color: var(--navy); }
+        #page-editor .canvas-wrapper { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: var(--navy); display: none; z-index: 2; }
+        #page-editor .canvas-wrapper.active { display: block; }
+        #page-editor .toolbar { background: var(--white); padding: 4px; display: flex; justify-content: center; gap: 3px; margin-top: 5px; border-radius: 8px; border: none; flex-shrink: 0; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        #page-editor .btn-tool { background: var(--white); border: none; color: var(--txt); width: 26px; height: 26px; border-radius: 4px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all .2s; font-size: 16px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+        #page-editor .btn-tool:hover { background: var(--navy); color: var(--white); }
+        #page-editor .btn-tool.btn-confirm { background: var(--navy); color: var(--white); width: auto; padding: 0 10px; font-weight: 700; border: none; font-size: .7rem; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        #page-editor .btn-tool.btn-delete { color: #ef4444; background: #fff5f5; }
+        #page-editor .btn-tool.btn-delete:hover { background: #fee2e2; }
+        #page-editor .bottom-section { display: flex; flex-direction: column; flex-grow: 1; gap: 8px; min-height: 0; margin-top: 5px; }
+        #page-editor .action-toolbar { background: var(--white); border: none; border-radius: 10px; padding: 6px 10px; display: flex; align-items: center; justify-content: space-between; gap: 15px; flex-shrink: 0; box-shadow: 0 5px 15px rgba(0,0,0,0.05); }
+        #page-editor .toolbar-group { display: flex; align-items: center; gap: 10px; }
+        #page-editor .toggle-group { display: flex; background: var(--gray-light); border: none; border-radius: 6px; overflow: hidden; box-shadow: inset 0 1px 2px rgba(0,0,0,0.05); }
+        #page-editor .toggle-btn { padding: 5px 10px; border: none; background: transparent; color: var(--mt); cursor: pointer; font-family: inherit; font-weight: 600; font-size: .8rem; transition: .2s; border-left: 1px solid var(--gray-border); }
+        #page-editor .toggle-btn:last-child { border-left: none; }
+        #page-editor .toggle-btn.active { background: var(--navy); color: var(--white); box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        #page-editor .save-btn { padding: 6px 16px; border-radius: 8px; font-weight: 800; font-size: .85rem; background: var(--navy); color: var(--white); border: none; cursor: pointer; display: flex; align-items: center; gap: 6px; box-shadow: 0 5px 15px rgba(0,0,0,0.15); transition: .2s; }
+        #page-editor .save-btn:hover { transform: translateY(-1px); box-shadow: 0 8px 20px rgba(0,0,0,0.2); }
+        #page-editor .result-box { background: var(--gray-light); border: none; border-radius: 10px; flex-grow: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 10px; width: 100%; min-height: 150px; box-shadow: inset 0 2px 4px rgba(0,0,0,0.05); }
+        #page-editor .result-box img { max-width: 100%; max-height: 100%; border-radius: 4px; box-shadow: 0 4px 15px rgba(0,0,0,.2); object-fit: contain; pointer-events: none; }
+
+        #page-journal {
+            width: 100%; max-width: 1600px; padding: 0;
+            height: calc(100vh - 40px); flex-shrink: 0;
+            margin-top: 0; margin-bottom: 0;
+        }
+        #page-journal .journal-crd {
+            background: var(--white); border-radius: 15px; overflow: hidden;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.1); width: 100%; border: none;
+            display: flex; flex-direction: column; height: 100%;
+        }
+        #page-journal .journal-hdr {
+            background: var(--navy); padding: 15px 30px;
+            display: flex; justify-content: space-between; align-items: center;
+            color: var(--white); box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            flex-wrap: wrap; gap: 10px; flex-shrink: 0; z-index: 5;
+        }
+        #page-journal .journal-hdr h1 { font-size: 1.3rem; display: flex; align-items: center; gap: 10px; }
+        #page-journal .header-actions { display: flex; gap: 10px; align-items: center; }
+        #page-journal .table-container { flex: 1; overflow: auto; padding: 20px; min-height: 0; }
+        #page-journal table { width: 100%; border-collapse: collapse; min-width: 900px; }
+        #page-journal th, #page-journal td { padding: 12px 15px; text-align: center; border: 1px solid var(--gray-border); }
+        #page-journal th { background: var(--navy); color: var(--white); font-weight: 700; white-space: nowrap; position: sticky; top: 0; z-index: 10; }
+        #page-journal tr:nth-child(even) { background-color: var(--gray-light); }
+        #page-journal tr:hover { background-color: #e2e8f0; }
+        #page-journal th:nth-child(3), #page-journal td:nth-child(3) { min-width: 180px; }
+        #page-journal th:nth-child(4), #page-journal td:nth-child(4) { min-width: 300px; text-align: right; }
+        #page-journal th:nth-child(n+5):nth-child(-n+10), #page-journal td:nth-child(n+5):nth-child(-n+10) { width: 90px; }
+        #page-journal table input { width: 100%; background: transparent; border: none; text-align: center; font-family: inherit; font-size: 1rem; padding: 5px; box-shadow: none; }
+        #page-journal table input:focus { background: rgba(0, 31, 63, 0.05); border-radius: 4px; }
+        .date-picker-grid { display: flex; gap: 4px; align-items: center; justify-content: center; }
+        .date-picker-grid select { padding: 4px 2px; font-size: 0.85rem; border: 1px solid var(--gray-border); border-radius: 4px; background: #fff; box-shadow: none; width: auto; cursor: pointer; }
+        .date-picker-grid select:focus { border-color: var(--navy); box-shadow: 0 0 0 1px var(--gl); }
+        #page-journal .btn-add-row { background: transparent; border: 2px dashed var(--navy); color: var(--navy); padding: 12px; width: 100%; margin-top: 15px; border-radius: 10px; cursor: pointer; font-weight: 700; transition: 0.2s; display: flex; justify-content: center; align-items: center; gap: 10px; flex-shrink: 0; }
+        #page-journal .btn-add-row:hover { background: var(--gray-light); }
+        .del-row-btn { color: #ef4444; cursor: pointer; font-size: 1.2rem; transition: 0.2s; }
+        .del-row-btn:hover { color: #b91c1c; transform: scale(1.2); }
+        .checkbox-cell { width: 40px; }
+        .custom-checkbox { width: 20px; height: 20px; cursor: pointer; accent-color: var(--navy); }
+        .action-btn { background: none; border: none; cursor: pointer; color: var(--mt); padding: 5px; transition: 0.2s; }
+        .action-btn:hover { color: var(--navy); transform: scale(1.1); }
+        .save-selected-btn { background: var(--receipt-gold); color: var(--white); border: none; padding: 8px 15px; border-radius: 8px; cursor: pointer; font-family: inherit; font-weight: 600; display: flex; align-items: center; gap: 5px; transition: 0.2s; }
+        .save-selected-btn:hover { background: #b45309; }
+        #page-journal .table-container::-webkit-scrollbar { width: 10px; height: 10px; }
+        #page-journal .table-container::-webkit-scrollbar-track { background: var(--gray-light); border-radius: 10px; margin: 4px; }
+        #page-journal .table-container::-webkit-scrollbar-thumb { background: var(--navy); border-radius: 10px; border: 2px solid var(--gray-light); }
+        #page-journal .table-container::-webkit-scrollbar-thumb:hover { background: var(--navy-light); }
+        #page-journal .table-container::-webkit-scrollbar-corner { background: var(--gray-light); }
+
+        #journalTemplate { position: fixed; left: -9999px; top: 0; width: 1000px; background: #fff; font-family: 'Vazirmatn', sans-serif; border: 1px solid #ddd; box-sizing: border-box; padding: 20px; }
+        .jt-logo-header { text-align: center; margin-bottom: 20px; border-bottom: 2px solid var(--navy); padding-bottom: 10px; }
+        .jt-logo-header h2 { color: var(--navy); font-size: 3rem; margin: 0; font-weight: 900; }
+        .jt-table { width: 100%; border-collapse: collapse; font-family: 'Vazirmatn', sans-serif; }
+        .jt-table th, .jt-table td { border: 1px solid var(--gray-border); padding: 12px; text-align: center; font-size: 1rem; }
+        .jt-table th { background-color: var(--navy); color: white; font-weight: 700; }
+        .jt-table td { background-color: white; color: var(--txt); font-weight: 600; }
+        .jt-table .jt-details-cell { text-align: right; min-width: 250px; }
+        .jt-table .jt-num-cell { font-family: 'Vazirmatn', sans-serif; }
+
+        #pdfTpl { position: fixed; left: 0; top: 0; width: 210mm; height: 297mm; background: #fff; color: #000; padding: 15mm; font-family: Vazirmatn, sans-serif; z-index: -999; display: flex; flex-direction: column; justify-content: space-between; box-sizing: border-box; overflow: hidden; }
+        .pdf-h { text-align: center; border-bottom: 2px solid var(--pdf-primary); padding-bottom: 20px; margin-bottom: 30px; flex-shrink: 0; }
+        .pdf-h h1 { font-size: 2.2rem; margin: 0; color: var(--pdf-primary); font-weight: 900; line-height: 1.4; }
+        .pdf-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 15px; flex-shrink: 0; }
+        .pdf-g { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 15px; flex-shrink: 0; }
+        .pdf-m { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 0; flex-shrink: 0; }
+        .pdf-c { border: 1px solid var(--pdf-border); border-radius: 6px; overflow: hidden; background: #fff; }
+        .pdf-c h3 { background: var(--pdf-primary); color: #fff; padding: 4px 8px; margin: 0; text-align: center; font-size: 0.9rem; font-weight: 700; }
+        .pdf-c .r { display: flex; padding: 8px 12px; border-bottom: 1px solid #f1f5f9; font-size: 0.9rem; }
+        .pdf-c .r:last-child { border: none; }
+        .pdf-c .l { width: 90px; font-weight: 600; color: var(--mt); font-size: 0.85rem; }
+        .pdf-c .v { flex: 1; text-align: center; font-weight: 700; color: var(--txt); }
+        .pdf-sep { border-top: 1px dashed var(--pdf-border); margin-top: 15px; margin-bottom: 15px; width: 100%; flex-shrink: 0; }
+        .pdf-i { display: flex; gap: 10px; flex-grow: 1; align-items: stretch; min-height: 200px; }
+        .pdf-i .fr { flex: 1; position: relative; display: flex; flex-direction: column; align-items: center; background: #fff; overflow: hidden; border: 1px solid var(--pdf-border); border-radius: 6px; }
+        .pdf-i .tg { width: 100%; background: var(--pdf-primary); color: #fff; padding: 4px 8px; font-size: 0.9rem; text-align: center; box-sizing: border-box; font-weight: 700; flex-shrink: 0; }
+        .img-wrapper { flex: 1; width: 100%; display: flex; justify-content: center; align-items: center; background-color: #f8fafc; overflow: hidden; min-height: 0; }
+        .img-wrapper img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
+        .pdf-ftr { width: 100%; height: 2px; background-color: var(--pdf-primary); margin-top: 10mm; flex-shrink: 0; }
+
+        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+        }
+
+        @media (max-width: 1000px) {
+            .sidebar { width: 80px; }
+            .sidebar-header h2, .menu-item span, .menu-link span { display: none; }
+            .main-content { margin-right: 80px; padding: 15px; }
+            #page-remittance .form-grid { grid-template-columns: 1fr; }
+            #page-pdf .gd { grid-template-columns: 1fr 1fr; }
+            #page-editor .top-edit-section { grid-template-columns: 1fr; flex: 0 0 auto; height: auto; }
+            #page-editor .edit-bx { height: 220px; }
+            #page-editor { height: auto; min-height: 100vh; }
+            #page-editor .editor-crd { height: auto; min-height: calc(100vh - 30px); }
+            #page-editor .editor-ctx { overflow: visible; padding-bottom: 20px; }
+            #page-editor .bottom-section { min-height: 300px; height: 400px; }
+            #page-editor .action-toolbar { flex-direction: column; gap: 8px; }
+            #page-editor .toolbar-group { width: 100%; justify-content: center; }
+            #page-journal { height: calc(100vh - 30px); }
+        }
+        @media (max-width: 600px) {
+            .main-content { padding: 10px; }
+            #page-pdf .gd, #page-pdf .r2, #page-pdf .up-grid { grid-template-columns: 1fr; }
+            .btn-r { flex-direction: column; }
+            .date-picker-grid { flex-direction: column; gap: 2px; }
+            .date-picker-grid select { width: 100%; }
+            #page-journal { height: calc(100vh - 20px); }
+            #page-journal .journal-hdr { padding: 12px 15px; }
+            #page-journal .journal-hdr h1 { font-size: 1rem; }
+        }
+    </style>
+</head>
+<body oncontextmenu="return false;">
+
+<div class="dashboard-layout">
+    <aside class="sidebar">
+        <div class="sidebar-header"><h2>صرافی نورزاد</h2></div>
+        <nav class="sidebar-menu">
+            <button class="menu-item" data-page="remittance" onclick="showPage('remittance', this)" aria-label="ارسال حواله">
+                <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>
+                <span>ارسال حواله</span>
+            </button>
+            <button class="menu-item" data-page="pdf" onclick="showPage('pdf', this)" aria-label="ساخت فایل PDF">
+                <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></svg>
+                <span>ساخت فایل PDF</span>
+            </button>
+            <button class="menu-item" data-page="editor" onclick="showPage('editor', this)" aria-label="ویرایش تذکره">
+                <span class="material-symbols-outlined">design_services</span>
+                <span>ویرایش تذکره</span>
+            </button>
+            <button class="menu-item" data-page="journal" onclick="showPage('journal', this)" aria-label="روزنامچه">
+                <span class="material-symbols-outlined">book</span>
+                <span>روزنامچه</span>
+            </button>
+            <div class="menu-separator"></div>
+            <a href="https://noorzadbromsp.com/" target="_blank" class="menu-link" aria-label="دیتابیس صرافی"><span class="material-symbols-outlined">dns</span><span>دیتابیس صرافی شما</span></a>
+            <a href="https://reports.fintraca.gov.af/" target="_blank" class="menu-link" aria-label="صفحه راپور دهی"><span class="material-symbols-outlined">assessment</span><span>صفحه راپور دهی</span></a>
+            <a href="https://sanctionscreening.dab.gov.af/" target="_blank" class="menu-link" aria-label="لیست تعزیرات"><span class="material-symbols-outlined">gavel</span><span>لیست تعزیرات</span></a>
+            <a href="https://web.whatsapp.com/" target="_blank" class="menu-link" aria-label="واتساپ"><span class="material-symbols-outlined">chat</span><span>واتساپ</span></a>
+        </nav>
+    </aside>
+
+    <main class="main-content">
+        <div id="page-remittance" class="page-container">
+            <div class="container">
+                <div class="card-header"><h1><svg width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg> ارسال حواله</h1></div>
+                <div class="card-body">
+                    <div class="form-grid">
+                        <div class="form-section">
+                            <div class="fld"><label>نمبر حواله</label><div class="input-group-row"><div><input type="text" id="remNum" placeholder="مثال: ۱۲۳۴۵"><div class="error-msg" id="err_remNum">الزامی است</div></div><div style="flex: 0 0 120px;"><select id="remPre" data-custom="true"><option value="A">A</option><option value="KB">KB</option><option value="H">H</option><option value="M">M</option></select></div></div></div>
+                            <div class="fld"><label>تاریخ حواله</label><div class="input-group-row"><select id="y" data-custom="true"></select><select id="m" data-custom="true"></select><select id="d" data-custom="true"></select></div></div>
+                            <div class="fld"><label>نام فرستنده</label><input type="text" id="sName" placeholder="نام کامل فرستنده"><div class="error-msg" id="err_sName">الزامی است</div></div>
+                            <div class="fld"><label>نام گیرنده</label><input type="text" id="rName" placeholder="نام کامل گیرنده"><div class="error-msg" id="err_rName">الزامی است</div></div>
+                            <div class="fld"><label>مبلغ حواله</label><div class="input-group-row"><div><input type="text" id="amount" placeholder="۰"><div class="error-msg" id="err_amount">مبلغ معتبر وارد کنید</div></div><div style="flex: 0 0 140px;"><select id="cur" data-custom="true"><option value="USD">دالر</option><option value="AFN">افغانی</option></select></div></div></div>
+                            <div class="btn-r">
+                                <button class="btn-secondary" onclick="resetForm()"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M1 4v6h6M23 20v-6h-6"/><path d="M20.49 9A9 9 0 005.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 013.51 15"/></svg> پاک‌کردن</button>
+                                <button class="btn-primary" onclick="submitForm()"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><path d="M22 4L12 14.01l-3-3"/></svg> تایید و ثبت</button>
+                            </div>
+                        </div>
+                        <div class="receipt-box" id="receiptArea">
+                            <div class="r-header"><h3>صرافی و خدمات پولی نوی برادران نورزاد</h3></div>
+                            <div class="r-content">
+                                <div class="r-row"><span class="r-label">نمبر حواله:</span><span class="r-val" id="rv_id">-</span></div>
+                                <div class="r-row"><span class="r-label">تاریخ:</span><span class="r-val" id="rv_date">-</span></div>
+                                <div class="r-row"><span class="r-label">فرستنده:</span><span class="r-val" id="rv_sName">-</span></div>
+                                <div class="r-row"><span class="r-label">گیرنده:</span><span class="r-val" id="rv_rName">-</span></div>
+                            </div>
+                            <div class="r-total"><span>مبلغ:</span><span id="rv_amount">۰</span></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="page-pdf" class="page-container">
+            <div class="c"><div class="crd">
+                <div class="hdr"><h1>شرکت صرافی و خدمات پولی نوی برادران نورزاد</h1></div>
+                <div class="ctx">
+                    <div class="msg e" id="errMsg"></div><div class="msg s" id="sucMsg"></div>
+                    <div class="gd">
+                        <div class="bx"><div class="bx-t">فرستنده</div><div class="fld"><label>نام کامل</label><input type="text" id="p_sName" placeholder="نام کامل"><div class="err-t" id="err_p_sName">لطفاً نام فرستنده را وارد کنید</div></div><div class="fld"><label>شماره تلفن</label><input type="text" id="p_sContact" inputmode="numeric" placeholder="۰۷۰۰۰۰۰۰۰۰"><div class="err-t" id="err_p_sContact">لطفاً شماره تلفن فرستنده را وارد کنید</div></div><div class="fld"><label>ولایت</label><select id="p_sLoc"><option value="">انتخاب...</option><option>کابل</option><option>هرات</option><option>بلخ</option><option>قندهار</option></select><div class="err-t" id="err_p_sLoc">لطفاً ولایت فرستنده را انتخاب کنید</div></div></div>
+                        <div class="bx"><div class="bx-t">گیرنده</div><div class="fld"><label>نام کامل</label><input type="text" id="p_rName" placeholder="نام کامل"><div class="err-t" id="err_p_rName">لطفاً نام گیرنده را وارد کنید</div></div><div class="fld"><label>شماره تلفن</label><input type="text" id="p_rContact" inputmode="numeric" placeholder="۰۷۰۰۰۰۰۰۰۰"><div class="err-t" id="err_p_rContact">لطفاً شماره تلفن گیرنده را وارد کنید</div></div><div class="fld"><label>ولایت</label><select id="p_rLoc"><option value="">انتخاب...</option><option>کابل</option><option>هرات</option><option>بلخ</option><option>قندهار</option></select><div class="err-t" id="err_p_rLoc">لطفاً ولایت گیرنده را انتخاب کنید</div></div></div>
+                        <div class="bx"><div class="bx-t">حواله</div><div class="fld" style="display:flex;gap:8px"><div style="flex:1"><label>نمبر</label><input type="text" id="p_remNum" inputmode="numeric" placeholder="۱۲۳۴۵"><div class="err-t" id="err_p_remNum">لطفاً نمبر حواله را وارد کنید</div></div>
+                        <div style="width:70px"><label>&nbsp;</label><select id="p_remPre"><option>A</option><option>H</option><option>KB</option><option>M</option></select></div>
+                        </div><div class="fld"><label>مبلغ</label><div style="display:flex;gap:8px"><input type="text" id="p_amount" inputmode="numeric" style="flex:1;text-align:right" placeholder="۰"><select id="p_cur" style="width:90px"><option>افغانی</option><option>دالر</option></select></div><div class="err-t" id="err_p_amount">لطفاً مبلغ حواله را وارد کنید</div></div><div class="fld"><label>تاریخ</label><div style="display:flex;gap:8px"><select id="p_y" style="flex:1"></select><select id="p_m" style="flex:1"></select><select id="p_d" style="flex:1"></select></div></div></div>
+                    </div>
+                    <div class="r2" style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:20px">
+                        <div class="bx"><div class="bx-t">هدف معامله</div><div class="fld"><input type="text" id="p_purpose" placeholder="مثال: کمک خانواده"></div></div>
+                        <div class="bx"><div class="bx-t">منبع پول</div><div class="fld"><input type="text" id="p_source" placeholder="مثال: حقوق"></div></div>
+                    </div>
+                    <div class="up-grid">
+                        <div class="bx"><div class="bx-t">تذکره فرستنده</div><div class="fld" style="margin-bottom:0"><label class="up-b" id="up_front" title="برای حذف دو بار کلیک کنید"><span class="ic">+</span><img id="img_front"><input type="file" id="file_front" accept="image/*"></label></div></div>
+                        <div class="bx"><div class="bx-t">تذکره گیرنده</div><div class="fld" style="margin-bottom:0"><label class="up-b" id="up_back" title="برای حذف دو بار کلیک کنید"><span class="ic">+</span><img id="img_back"><input type="file" id="file_back" accept="image/*"></label></div></div>
+                    </div>
+                    <div class="btn-r">
+                        <button class="btn-secondary" onclick="openPdfClearModal()">پاک کردن</button>
+                        <button class="btn-primary" onclick="genPDF()">ذخیره</button>
+                    </div>
+                </div>
+            </div></div>
+        </div>
+
+        <div id="page-editor" class="page-container">
+            <div class="editor-crd">
+                <div class="editor-hdr"><h1><span class="material-symbols-outlined">design_services</span> ابزار برش تذکره</h1></div>
+                <div class="editor-ctx">
+                    <div class="top-edit-section">
+                        <div class="edit-bx"><div class="edit-bx-t">تصویر جلو</div><div class="edit-container"><label for="firstImage" class="drop-zone" id="drop1"><span class="material-symbols-outlined">add_photo_alternate</span><span>انتخاب تصویر</span><input type="file" id="firstImage" accept="image/*" style="display:none"></label><div class="canvas-wrapper" id="editor1"><img id="image1-src" style="max-width:100%;display:block"></div></div><div class="toolbar" id="toolbar1"><button class="btn-tool" onclick="rotateImage(1,-90)"><span class="material-symbols-outlined">rotate_left</span></button><button class="btn-tool" onclick="rotateImage(1,90)"><span class="material-symbols-outlined">rotate_right</span></button><button class="btn-tool" onclick="setRatio(1,1.58)"><span class="material-symbols-outlined">id_card</span></button><button class="btn-tool" onclick="zoomImage(1,.1)"><span class="material-symbols-outlined">zoom_in</span></button><button class="btn-tool btn-delete" onclick="deleteImage(1)"><span class="material-symbols-outlined">delete</span></button><button class="btn-tool btn-confirm" onclick="cropImage(1)">تایید</button></div></div>
+                        <div class="edit-bx"><div class="edit-bx-t">تصویر پشت</div><div class="edit-container"><label for="secondImage" class="drop-zone" id="drop2"><span class="material-symbols-outlined">add_photo_alternate</span><span>انتخاب تصویر</span><input type="file" id="secondImage" accept="image/*" style="display:none"></label><div class="canvas-wrapper" id="editor2"><img id="image2-src" style="max-width:100%;display:block"></div></div><div class="toolbar" id="toolbar2"><button class="btn-tool" onclick="rotateImage(2,-90)"><span class="material-symbols-outlined">rotate_left</span></button><button class="btn-tool" onclick="rotateImage(2,90)"><span class="material-symbols-outlined">rotate_right</span></button><button class="btn-tool" onclick="setRatio(2,1.58)"><span class="material-symbols-outlined">id_card</span></button><button class="btn-tool" onclick="zoomImage(2,.1)"><span class="material-symbols-outlined">zoom_in</span></button><button class="btn-tool btn-delete" onclick="deleteImage(2)"><span class="material-symbols-outlined">delete</span></button><button class="btn-tool btn-confirm" onclick="cropImage(2)">تایید</button></div></div>
+                    </div>
+                    <div class="bottom-section">
+                        <div class="action-toolbar"><div class="toolbar-group"><label style="margin:0;font-size:.85rem">حالت:</label><div class="toggle-group"><button class="toggle-btn" id="btnHorizontal" onclick="setLayout('horizontal',this)">افقی</button><button class="toggle-btn active" id="btnVertical" onclick="setLayout('vertical',this)">عمودی</button></div></div><button class="save-btn" id="mergeBtn" onclick="saveImage()"><span class="material-symbols-outlined" style="font-size:18px">save</span> ذخیره تصویر</button></div>
+                        <div class="result-box" id="mergeResultPreview"><div style="text-align:center;color:var(--mt);font-weight:500"><span class="material-symbols-outlined" style="font-size:4rem;display:block;margin-bottom:10px;opacity:.5">image</span> پیش‌نمایش</div></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="page-journal" class="page-container">
+            <div class="journal-crd">
+                <div class="journal-hdr">
+                    <h1><span class="material-symbols-outlined">book</span> روزنامچه صرافی</h1>
+                    <div class="header-actions">
+                        <button class="save-selected-btn" onclick="saveSelectedJournalRows()">
+                            <span class="material-symbols-outlined" style="font-size:18px">save</span>
+                            ذخیره انتخابی
+                        </button>
+                    </div>
+                </div>
+                <div class="table-container">
+                    <table id="journalTable">
+                        <thead><tr>
+                            <th class="checkbox-cell"><input type="checkbox" class="custom-checkbox" id="selectAll" onchange="toggleSelectAll(this)"></th>
+                            <th style="width: 50px;">#</th>
+                            <th>تاریخ</th>
+                            <th>تفصیلات</th>
+                            <th>رسید افغانی</th>
+                            <th>کمیشن افغانی</th>
+                            <th>رسید دالری</th>
+                            <th>کمیشن دالری</th>
+                            <th>برد افغانی</th>
+                            <th>برد دالری</th>
+                            <th style="width: 80px;">عملیات</th>
+                        </tr></thead>
+                        <tbody id="journalBody"></tbody>
+                    </table>
+                    <button class="btn-add-row" onclick="addJournalRow()">
+                        <span class="material-symbols-outlined">add_circle</span> افزودن سطر جدید
+                    </button>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+
+<div class="modal-overlay" id="confModal">
+    <div class="modal-box">
+        <div class="modal-icon">?</div>
+        <div class="modal-t" id="modalTitle">تأیید عملیات</div>
+        <div class="modal-p" id="modalMessage">آیا مطمئن هستید؟</div>
+        <div class="modal-btns">
+            <button class="btn-secondary" onclick="closeModal()">خیر</button>
+            <button class="btn-primary" onclick="confirmModalAction()">بله</button>
+        </div>
+    </div>
+</div>
+
+<div class="sys-msg" id="sysMsg"></div>
+
+<div id="pdfTpl">
+    <div class="pdf-h"><h1>شرکت صرافی و خدمات پولی نوی برادران نورزاد</h1></div>
+    <div class="pdf-row">
+        <div class="pdf-c"><h3>نمبر حواله</h3><div class="r"><div class="v" id="pdf_rem"></div></div></div>
+        <div class="pdf-c"><h3>مبلغ حواله</h3><div class="r"><div class="v"><span id="pdf_amt"></span> <span id="pdf_cur"></span></div></div></div>
+        <div class="pdf-c"><h3>تاریخ حواله</h3><div class="r"><div class="v" id="pdf_date"></div></div></div>
+    </div>
+    <div class="pdf-g">
+        <div class="pdf-c"><h3>فرستنده</h3><div class="r"><div class="l">نام کامل</div><div class="v" id="pdf_sName"></div></div><div class="r"><div class="l">شماره تلفن</div><div class="v" id="pdf_sCon"></div></div><div class="r"><div class="l">ولایت</div><div class="v" id="pdf_sLoc"></div></div></div>
+        <div class="pdf-c"><h3>گیرنده</h3><div class="r"><div class="l">نام کامل</div><div class="v" id="pdf_rName"></div></div><div class="r"><div class="l">شماره تلفن</div><div class="v" id="pdf_rCon"></div></div><div class="r"><div class="l">ولایت</div><div class="v" id="pdf_rLoc"></div></div></div>
+    </div>
+    <div class="pdf-m"><div class="pdf-c"><h3>هدف معامله</h3><div class="r"><div class="v" id="pdf_pur"></div></div></div><div class="pdf-c"><h3>منبع پول</h3><div class="r"><div class="v" id="pdf_src"></div></div></div></div>
+    <div class="pdf-sep"></div>
+    <div class="pdf-i">
+        <div class="fr"><div class="tg">تذکره فرستنده</div><div class="img-wrapper"><img id="pdf_img_front"></div></div>
+        <div class="fr"><div class="tg">تذکره گیرنده</div><div class="img-wrapper"><img id="pdf_img_back"></div></div>
+    </div>
+    <div class="pdf-ftr"></div>
+</div>
+
+<div id="journalTemplate">
+    <div class="jt-logo-header"><h2>معاملات روزمره</h2></div>
+    <table class="jt-table"><thead><tr>
+        <th>تاریخ</th><th>تفصیلات</th><th>رسید افغانی</th><th>کمیشن افغانی</th><th>رسید دالری</th><th>کمیشن دالری</th><th>برد افغانی</th><th>برد دالری</th>
+    </tr></thead><tbody id="jt_tbody"></tbody></table>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const pN = ['۰','۱','۲','۳','۴','۵','۶','۷','۸','۹'];
+const tP = s => String(s).replace(/\d/g, d => pN[d]);
+const tE = s => String(s).replace(/[۰-۹]/g, d => pN.indexOf(d));
+const months = ["حمل","ثور","جوزا","سرطان","اسد","سنبله","میزان","عقرب","قوس","جدی","دلو","حوت"];
+const VALID_PAGES = ['remittance','pdf','editor','journal'];
+
+function debounce(fn, delay) {
+    let timer = null;
+    return function(...args) { clearTimeout(timer); timer = setTimeout(() => fn.apply(this, args), delay || 500); };
+}
+
+function formatNumberInput(input, persianOutput) {
+    const start = input.selectionStart;
+    const oldLen = input.value.length;
+    let raw = tE(input.value).replace(/[^0-9]/g, '');
+    let formatted = '';
+    if (raw) {
+        const numStr = raw.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+        formatted = persianOutput !== false ? tP(numStr) : numStr;
+    }
+    input.value = formatted;
+    const newLen = input.value.length;
+    const diff = newLen - oldLen;
+    let newPos = start + diff;
+    newPos = Math.max(0, Math.min(newPos, newPos));
+    input.setSelectionRange(newPos, newPos);
+}
+
+function showPage(pageName, element) {
+    document.querySelectorAll('.page-container').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.menu-item').forEach(m => m.classList.remove('active'));
+    const page = $('page-' + pageName);
+    if (page) page.classList.add('active');
+    if (!element) {
+        element = document.querySelector('.menu-item[data-page="' + pageName + '"]');
+    }
+    if (element) element.classList.add('active');
+    try { localStorage.setItem('activePage', pageName); } catch(e) {}
+    if (pageName === 'journal') requestAnimationFrame(() => scrollJournalToBottom());
+}
+
+function showMsg(text, isError) {
+    let m = $('sysMsg');
+    if (!m) return;
+    m.innerText = text;
+    m.className = 'sys-msg ' + (isError ? 'err' : 'suc');
+    m.style.display = 'block';
+    clearTimeout(m._timer);
+    m._timer = setTimeout(() => { m.style.display = 'none'; }, 3000);
+}
+
+function wrapSelect(s, isDate) {
+    if (!s || s.parentElement.classList.contains('sel-c')) return null;
+    let c = document.createElement('div'); c.className = 'sel-c';
+    let t = document.createElement('div'); t.className = 'sel-t';
+    let txt = s.options[s.selectedIndex] ? s.options[s.selectedIndex].text : '...';
+    if (isDate) txt = tP(txt);
+    t.innerText = txt;
+    let l = document.createElement('div'); l.className = 'sel-l';
+    Array.from(s.options).forEach(o => {
+        let i = document.createElement('div'); i.className = 'sel-o';
+        i.innerText = isDate ? tP(o.text) : o.text;
+        i.dataset.val = o.value;
+        i.onclick = function(e) {
+            e.stopPropagation(); s.value = o.value; t.innerText = this.innerText;
+            c.classList.remove('open');
+            s.dispatchEvent(new Event('change', {bubbles:true}));
+        };
+        l.appendChild(i);
+    });
+    s.parentNode.insertBefore(c, s); c.appendChild(t); c.appendChild(l);
+    s.style.display = 'none'; c.appendChild(s);
+    t.onclick = function(e) {
+        e.stopPropagation();
+        document.querySelectorAll('.sel-c.open').forEach(x => x.classList.remove('open'));
+        c.classList.toggle('open');
+    };
+    return c;
+}
+
+function initCustomSelects(container) {
+    if (!container) return;
+    container.querySelectorAll('select[data-custom="true"]').forEach(s => {
+        if (s.parentElement.classList.contains('sel-c')) return;
+        wrapSelect(s, ['y','m','d'].includes(s.id));
+        if (s.id === 'y' || s.id === 'm' || s.id === 'd') s.addEventListener('change', updateReceipt);
+    });
+}
+
+let modalCallback = null;
+function showConfirmModal(title, message, callback) {
+    $('modalTitle').innerText = title;
+    $('modalMessage').innerText = message;
+    $('confModal').classList.add('show');
+    modalCallback = callback;
+}
+function closeModal() { $('confModal').classList.remove('show'); modalCallback = null; }
+function confirmModalAction() { if (typeof modalCallback === 'function') modalCallback(); closeModal(); }
+
+// ==========================================================
+// صفحه ۱: ارسال حواله
+// ==========================================================
+function updateReceipt() {
+    const remPre=$('remPre'), remNum=$('remNum'), y=$('y'), m=$('m'), d=$('d');
+    const sName=$('sName'), rName=$('rName'), amount=$('amount'), cur=$('cur');
+    $('rv_id').innerText = (remPre ? remPre.value : '') + ' - ' + (remNum ? remNum.value || '-' : '-');
+    if (y && m && d && y.value) $('rv_date').innerText = tP(y.value) + '/' + tP(m.value) + '/' + tP(d.value);
+    $('rv_sName').innerText = sName ? sName.value || '-' : '-';
+    $('rv_rName').innerText = rName ? rName.value || '-' : '-';
+    let amt = amount ? amount.value || '۰' : '۰';
+    let curText = cur && cur.options[cur.selectedIndex] ? cur.options[cur.selectedIndex].text : '';
+    $('rv_amount').innerText = amt + ' ' + curText;
+}
+
+function populateDates() {
+    const yS=$('y'), mS=$('m'), dS=$('d');
+    if (!yS || !mS || !dS) return;
+    yS.innerHTML = ''; mS.innerHTML = ''; dS.innerHTML = '';
+    for (let i=1400; i<=1410; i++) yS.add(new Option(i, i));
+    months.forEach(function(m, i) { mS.add(new Option(m, (i+1).toString().padStart(2,'0'))); });
+    for (let i=1; i<=31; i++) dS.add(new Option(i, i.toString().padStart(2,'0')));
+    const today = new Date();
+    const parts = new Intl.DateTimeFormat('fa-IR-u-nu-latn',{year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(today);
+    yS.value = parts.find(function(p){return p.type==='year'}).value;
+    mS.value = parts.find(function(p){return p.type==='month'}).value;
+    dS.value = parts.find(function(p){return p.type==='day'}).value;
+    ['y','m','d'].forEach(function(id) {
+        let el=$(id);
+        if (el && el.parentElement && el.parentElement.classList.contains('sel-c')) {
+            let opt = el.options[el.selectedIndex];
+            el.parentElement.querySelector('.sel-t').innerText = tP(opt.text);
+        }
+    });
+}
+
+function resetForm() {
+    ['sName','rName','remNum','amount'].forEach(function(id){ if($(id)) $(id).value=''; });
+    document.querySelectorAll('#page-remittance .error-msg').forEach(function(e){ e.style.display='none'; });
+    document.querySelectorAll('#page-remittance input').forEach(function(e){ e.classList.remove('input-error'); });
+    populateDates();
+    updateReceipt();
+    showMsg('فرم پاکسازی شد');
+}
+
+function validRem() {
+    let ok = true;
+    ['sName','rName','remNum','amount'].forEach(function(id) {
+        let e=$(id); if(!e) return;
+        let err=$('err_'+id);
+        let val = id==='amount' ? tE(e.value).replace(/,/g,'').trim() : e.value.trim();
+        if (!val) { ok=false; e.classList.add('input-error'); if(err) err.style.display='block'; }
+        else { e.classList.remove('input-error'); if(err) err.style.display='none'; }
+    });
+    if (!ok) showMsg('لطفا فیلدهای الزامی را پر کنید', true);
+    return ok;
+}
+
+function submitForm() {
+    if (!validRem()) return;
+    var prefix = $('remPre').value;
+    var numEnglish = tE($('remNum').value);
+    var filename = prefix + '-' + numEnglish + '.png';
+    html2canvas($('receiptArea'), {backgroundColor:null, scale:2}).then(function(canvas) {
+        var link = document.createElement('a');
+        link.download = filename;
+        link.href = canvas.toDataURL();
+        link.click();
+        showMsg('رسید با موفقیت دانلود شد');
+    }).catch(function(err) { console.error(err); showMsg('خطا در ایجاد تصویر', true); });
+}
+
+// ==========================================================
+// صفحه ۲: ساخت PDF
+// ==========================================================
+let pdfInitialized = false;
+
+function initPdfSelects() {
+    if (pdfInitialized) return;
+    let yS=$('p_y'), mS=$('p_m'), dS=$('p_d');
+    if (yS && yS.options.length <= 1) {
+        for (let i=1400; i<=1410; i++) yS.add(new Option(i, i));
+        months.forEach(function(m, i) { mS.add(new Option(m, (i+1).toString().padStart(2,'0'))); });
+        for (let i=1; i<=31; i++) dS.add(new Option(i, i.toString().padStart(2,'0')));
+        var today = new Date();
+        var parts = new Intl.DateTimeFormat('fa-IR-u-nu-latn',{year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(today);
+        yS.value = parts.find(function(p){return p.type==='year'}).value;
+        mS.value = parts.find(function(p){return p.type==='month'}).value;
+        dS.value = parts.find(function(p){return p.type==='day'}).value;
+    }
+    document.querySelectorAll('#page-pdf select').forEach(function(s) {
+        if (s.parentElement.classList.contains('sel-c')) return;
+        var isDate = (s.id==='p_y' || s.id==='p_m' || s.id==='p_d');
+        var c = wrapSelect(s, isDate);
+        if (c && s.style.width) c.style.width = s.style.width;
+        if (c && s.style.flex) c.style.flex = s.style.flex;
+    });
+    pdfInitialized = true;
+}
+
+function setUp(inputId, boxId) {
+    var input=$(inputId), box=$(boxId);
+    if (!input || !box) return;
+    input.onchange = function(e) {
+        var file = e.target.files[0];
+        if (!file) return;
+        var reader = new FileReader();
+        reader.onload = function(ev) {
+            var img = new Image();
+            img.onload = function() {
+                var canvas = document.createElement('canvas');
+                var ctx = canvas.getContext('2d');
+                canvas.width = 800;
+                canvas.height = (img.height / img.width) * 800;
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                var src = canvas.toDataURL('image/jpeg', 0.7);
+                box.classList.add('act');
+                box.querySelector('img').src = src;
+            };
+            img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+    };
+    box.addEventListener('dblclick', function() {
+        box.classList.remove('act');
+        box.querySelector('img').src = '';
+        input.value = '';
+    });
+}
+
+function showPdfMsg(t, isErr) {
+    var el = $(isErr ? 'errMsg' : 'sucMsg');
+    if (el) {
+        el.innerText = t;
+        el.style.display = 'block';
+        clearTimeout(el._timer);
+        el._timer = setTimeout(function() { el.style.display = 'none'; }, 3000);
+    }
+}
+
+function validPdf() {
+    var ok = true;
+    var errMap = {p_sName:"نام فرستنده",p_sContact:"شماره فرستنده",p_sLoc:"ولایت فرستنده",p_rName:"نام گیرنده",p_rContact:"شماره گیرنده",p_rLoc:"ولایت گیرنده",p_remNum:"نمبر حواله",p_amount:"مبلغ"};
+    Object.keys(errMap).forEach(function(id) {
+        var e=$(id), err=$('err_'+id);
+        if (!e) return;
+        if (!tE(e.value).replace(/,/g,'').trim()) {
+            ok=false; e.style.borderColor='#ef4444';
+            if (err) { err.style.display='block'; err.innerText="لطفاً "+errMap[id]+" را وارد کنید"; }
+        } else {
+            e.style.borderColor='';
+            if (err) err.style.display='none';
+        }
+    });
+    if (!['up_front','up_back'].every(function(id){ return $(id) && $(id).classList.contains('act'); })) {
+        ok=false; showPdfMsg('لطفاً تصاویر تذکره را آپلود کنید', true);
+    }
+    return ok;
+}
+
+function loadTemplateImage(imgElement, src) {
+    return new Promise(function(resolve, reject) {
+        if (!src) { imgElement.src=''; resolve(); return; }
+        imgElement.onload = function() { resolve(); };
+        imgElement.onerror = function() { reject(new Error('تصویر بارگذاری نشد')); };
+        imgElement.src = src;
+    });
+}
+
+async function genPDF() {
+    if (!validPdf()) return;
+    showPdfMsg('در حال آماده‌سازی PDF...', false);
+    await document.fonts.ready;
+    var amtVal = tE($('p_amount').value).replace(/,/g, '');
+    if (amtVal) {
+        var num = parseInt(amtVal, 10);
+        if (!isNaN(num)) $('pdf_amt').innerText = tP(num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ','));
+        else $('pdf_amt').innerText = '۰';
+    } else { $('pdf_amt').innerText = '۰'; }
+    $('pdf_rem').innerText = $('p_remPre').value + ' - ' + tP(tE($('p_remNum').value));
+    $('pdf_cur').innerText = $('p_cur').value;
+    $('pdf_date').innerText = tP($('p_y').value + '/' + $('p_m').value + '/' + $('p_d').value);
+    $('pdf_sName').innerText = $('p_sName').value;
+    $('pdf_sCon').innerText = $('p_sContact').value;
+    $('pdf_sLoc').innerText = $('p_sLoc').value;
+    $('pdf_rName').innerText = $('p_rName').value;
+    $('pdf_rCon').innerText = $('p_rContact').value;
+    $('pdf_rLoc').innerText = $('p_rLoc').value;
+    $('pdf_pur').innerText = $('p_purpose').value || '-';
+    $('pdf_src').innerText = $('p_source').value || '-';
+    var frontSrc = $('img_front').src;
+    var backSrc = $('img_back').src;
+    var pdfImgFront = $('pdf_img_front');
+    var pdfImgBack = $('pdf_img_back');
+    try { await Promise.all([loadTemplateImage(pdfImgFront, frontSrc), loadTemplateImage(pdfImgBack, backSrc)]); }
+    catch(e) { showPdfMsg('خطا در بارگذاری تصاویر', true); console.error(e); return; }
+    var tpl = $('pdfTpl');
+    tpl.style.position = 'absolute';
+    tpl.style.left = '-2000px';
+    tpl.style.top = '0';
+    tpl.style.zIndex = '-9999';
+    tpl.style.display = 'flex';
+    try {
+        var canvas = await html2canvas(tpl, {scale:2, useCORS:true, backgroundColor:'#fff', logging:false});
+        var jsPDF = window.jspdf.jsPDF;
+        var pdf = new jsPDF('p','mm','a4');
+        var pageWidth = 210, pageHeight = 297;
+        var imgWidth = pageWidth;
+        var imgHeight = (canvas.height * imgWidth) / canvas.width;
+        if (imgHeight > pageHeight) { var ratio = pageHeight / imgHeight; imgHeight = pageHeight; imgWidth = imgWidth * ratio; }
+        pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, imgWidth, imgHeight);
+        pdf.save($('p_remPre').value + '-' + tE($('p_remNum').value) + '.pdf');
+        showPdfMsg('فایل PDF با موفقیت ساخته شد', false);
+    } catch(err) { showPdfMsg('خطا در ساخت PDF', true); console.error(err); }
+    finally { tpl.style.position = 'fixed'; tpl.style.left = '0'; tpl.style.zIndex = '-999'; }
+}
+
+function openPdfClearModal() {
+    showConfirmModal('تأیید پاکسازی', 'آیا مطمئن هستید که می‌خواهید فرم را پاک کنید؟', function() { location.reload(); });
+}
+
+// ==========================================================
+// صفحه ۳: ویرایش تذکره
+// ==========================================================
+var cropper1 = null, cropper2 = null, canvas1 = null, canvas2 = null;
+var currentLayout = 'vertical', currentObjectURLs = {1:null, 2:null};
+
+function initEditorApp() {
+    initCropper('firstImage','image1-src','editor1','toolbar1','drop1',1);
+    initCropper('secondImage','image2-src','editor2','toolbar2','drop2',2);
+}
+
+function initCropper(inputId, imgId, editorId, toolbarId, dropId, num) {
+    var input = $(inputId), img = $(imgId), editor = $(editorId), drop = $(dropId);
+    if (!input || !img || !editor || !drop) return;
+    input.addEventListener('change', function(e) {
+        var file = e.target.files[0];
+        if (!file) return;
+        if (!file.type.match('image.*')) { showMsg('فقط تصویر انتخاب کنید', true); return; }
+        if (currentObjectURLs[num]) URL.revokeObjectURL(currentObjectURLs[num]);
+        var url = URL.createObjectURL(file);
+        currentObjectURLs[num] = url;
+        img.src = url;
+        drop.style.display = 'none';
+        editor.classList.add('active');
+        if (num === 1 && cropper1) { cropper1.destroy(); cropper1 = null; }
+        if (num === 2 && cropper2) { cropper2.destroy(); cropper2 = null; }
+        var c = new Cropper(img, {
+            viewMode: 1, autoCropArea: 1, dragMode: 'move',
+            background: false, responsive: true,
+            ready: function() { setTimeout(function() { cropImage(num, true); }, 100); }
+        });
+        if (num === 1) cropper1 = c; else cropper2 = c;
+        var btnConfirm = document.querySelector('#' + toolbarId + ' .btn-confirm');
+        if (btnConfirm) { btnConfirm.innerHTML = 'تایید ✓'; btnConfirm.disabled = false; btnConfirm.style.background = ''; }
+    });
+}
+
+window.rotateImage = function(n, d) {
+    if (n === 1 && cropper1) cropper1.rotate(d);
+    if (n === 2 && cropper2) cropper2.rotate(d);
+};
+window.setRatio = function(n, r) {
+    if (n === 1 && cropper1) cropper1.setAspectRatio(r);
+    if (n === 2 && cropper2) cropper2.setAspectRatio(r);
+};
+window.zoomImage = function(n, z) {
+    if (n === 1 && cropper1) cropper1.zoom(z);
+    if (n === 2 && cropper2) cropper2.zoom(z);
+};
+window.cropImage = function(num, isAuto) {
+    var toolbar = document.getElementById('toolbar' + num);
+    var btn = toolbar ? toolbar.querySelector('.btn-confirm') : null;
+    if (num === 1 && cropper1) {
+        canvas1 = cropper1.getCroppedCanvas();
+        if (!isAuto && btn) { btn.innerHTML = 'تایید شد ✓'; btn.disabled = true; btn.style.background = '#16a34a'; showMsg('تصویر اول برش خورد'); }
+        checkAndMerge();
+    } else if (num === 2 && cropper2) {
+        canvas2 = cropper2.getCroppedCanvas();
+        if (!isAuto && btn) { btn.innerHTML = 'تایید شد ✓'; btn.disabled = true; btn.style.background = '#16a34a'; showMsg('تصویر دوم برش خورد'); }
+        checkAndMerge();
+    }
+};
+function checkAndMerge() { if (canvas1 || canvas2) updatePreview(); }
+function resetPreview() {
+    $('mergeResultPreview').innerHTML = '<div style="text-align:center;color:var(--mt);font-weight:500"><span class="material-symbols-outlined" style="font-size:4rem;display:block;margin-bottom:10px;opacity:.5">image</span> پیش‌نمایش</div>';
+}
+
+window.deleteImage = function(num) {
+    if (num === 1) {
+        if (cropper1) { cropper1.destroy(); cropper1 = null; }
+        canvas1 = null;
+        if (currentObjectURLs[1]) { URL.revokeObjectURL(currentObjectURLs[1]); currentObjectURLs[1] = null; }
+        $('image1-src').src = '';
+        var drop1 = $('drop1');
+        drop1.style.display = 'flex';
+        drop1.innerHTML = '<span class="material-symbols-outlined">add_photo_alternate</span><span>انتخاب تصویر</span><input type="file" id="firstImage" accept="image/*" style="display:none">';
+        initCropper('firstImage','image1-src','editor1','toolbar1','drop1',1);
+        $('editor1').classList.remove('active');
+        var btn1 = document.querySelector('#toolbar1 .btn-confirm');
+        if (btn1) { btn1.innerHTML = 'تایید'; btn1.disabled = false; btn1.style.background = ''; }
+    } else {
+        if (cropper2) { cropper2.destroy(); cropper2 = null; }
+        canvas2 = null;
+        if (currentObjectURLs[2]) { URL.revokeObjectURL(currentObjectURLs[2]); currentObjectURLs[2] = null; }
+        $('image2-src').src = '';
+        var drop2 = $('drop2');
+        drop2.style.display = 'flex';
+        drop2.innerHTML = '<span class="material-symbols-outlined">add_photo_alternate</span><span>انتخاب تصویر</span><input type="file" id="secondImage" accept="image/*" style="display:none">';
+        initCropper('secondImage','image2-src','editor2','toolbar2','drop2',2);
+        $('editor2').classList.remove('active');
+        var btn2 = document.querySelector('#toolbar2 .btn-confirm');
+        if (btn2) { btn2.innerHTML = 'تایید'; btn2.disabled = false; btn2.style.background = ''; }
+    }
+    resetPreview();
+    showMsg('تصویر حذف شد');
+};
+
+window.setLayout = function(layout, el) {
+    currentLayout = layout;
+    $('btnHorizontal').classList.remove('active');
+    $('btnVertical').classList.remove('active');
+    el.classList.add('active');
+    if (canvas1 || canvas2) updatePreview();
+};
+
+function generateMergeData() {
+    var gap = 1, borderColor = '#000000', padding = 15, borderWidth = 10;
+    var canvas = document.createElement('canvas');
+    var ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    if (canvas1 && canvas2) {
+        var w1 = canvas1.width, h1 = canvas1.height, w2 = canvas2.width, h2 = canvas2.height;
+        var dw1, dh1, dw2, dh2, totalW, totalH;
+        if (currentLayout === 'vertical') {
+            var fixedW = 1200;
+            dw1 = fixedW; dh1 = h1 * (fixedW / w1);
+            dw2 = fixedW; dh2 = h2 * (fixedW / w2);
+            totalW = fixedW + (padding * 2);
+            totalH = dh1 + dh2 + gap + (padding * 2);
+            canvas.width = totalW; canvas.height = totalH;
+            ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, totalW, totalH);
+            ctx.drawImage(canvas1, padding, padding, dw1, dh1);
+            ctx.lineWidth = borderWidth; ctx.strokeStyle = borderColor; ctx.strokeRect(padding, padding, dw1, dh1);
+            ctx.drawImage(canvas2, padding, padding + dh1 + gap, dw2, dh2);
+            ctx.strokeRect(padding, padding + dh1 + gap, dw2, dh2);
+        } else {
+            var fixedH = 800;
+            dh1 = fixedH; dw1 = w1 * (fixedH / h1);
+            dh2 = fixedH; dw2 = w2 * (fixedH / h2);
+            totalW = dw1 + dw2 + gap + (padding * 2);
+            totalH = fixedH + (padding * 2);
+            canvas.width = totalW; canvas.height = totalH;
+            ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, totalW, totalH);
+            ctx.drawImage(canvas1, padding, padding, dw1, dh1);
+            ctx.lineWidth = borderWidth; ctx.strokeStyle = borderColor; ctx.strokeRect(padding, padding, dw1, dh1);
+            ctx.drawImage(canvas2, padding + dw1 + gap, padding, dw2, dh2);
+            ctx.strokeRect(padding + dw1 + gap, padding, dw2, dh2);
+        }
+    } else if (canvas1 || canvas2) {
+        var source = canvas1 || canvas2;
+        var w = source.width, h = source.height;
+        canvas.width = w + (padding * 2);
+        canvas.height = h + (padding * 2);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(source, padding, padding, w, h);
+        ctx.lineWidth = borderWidth; ctx.strokeStyle = borderColor; ctx.strokeRect(padding, padding, w, h);
+    }
+    return canvas.toDataURL('image/jpeg', 0.92);
+}
+
+function updatePreview() {
+    var url = generateMergeData();
+    if (url) $('mergeResultPreview').innerHTML = '<img src="' + url + '" style="border-radius:4px;max-height:100%;max-width:100%;box-shadow:0 5px 20px rgba(0,0,0,.2)">';
+}
+
+window.saveImage = async function() {
+    if (!canvas1 && !canvas2) { showMsg('لطفا حداقل یک تصویر را آپلود کنید', true); return; }
+    var btn = $('mergeBtn');
+    btn.innerHTML = '<span class="material-symbols-outlined" style="animation:spin 1s linear infinite">sync</span> ذخیره...';
+    try {
+        var url = generateMergeData();
+        $('mergeResultPreview').innerHTML = '<img src="' + url + '" style="border-radius:4px;max-height:100%;max-width:100%">';
+        var filename = 'ID_' + new Date().toLocaleDateString('fa-IR') + '.jpg';
+        var a = document.createElement('a');
+        a.href = url; a.download = filename;
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        showMsg('فایل ذخیره شد');
+    } catch(err) { console.error(err); showMsg('خطا در ذخیره تصویر', true); }
+    finally { btn.innerHTML = '<span class="material-symbols-outlined" style="font-size:18px">save</span> ذخیره تصویر'; }
+};
+
+// ==========================================================
+// صفحه ۴: روزنامچه
+// ==========================================================
+function formatNumPersian(val) {
+    if (!val) return '';
+    var raw = tE(val.toString()).replace(/[^0-9]/g, '');
+    if (!raw) return '';
+    return tP(raw.replace(/\B(?=(\d{3})+(?!\d))/g, ','));
+}
+function cleanOldRecords(data) {
+    var SIX_MONTHS = 6 * 30 * 24 * 60 * 60 * 1000;
+    var now = Date.now();
+    return data.filter(function(row) { if (!row.timestamp) return true; return (now - row.timestamp) < SIX_MONTHS; });
+}
+function scrollJournalToBottom() {
+    var c = document.querySelector('#page-journal .table-container');
+    if (c) c.scrollTop = c.scrollHeight;
+}
+
+function saveJournalData() {
+    try {
+        var rows = document.querySelectorAll('#journalBody tr');
+        var data = [];
+        rows.forEach(function(row) {
+            var ySel = row.querySelector('.j-sel-y'), mSel = row.querySelector('.j-sel-m'), dSel = row.querySelector('.j-sel-d');
+            var dateVal = (ySel && mSel && dSel) ? (ySel.value + '/' + mSel.value + '/' + dSel.value) : '';
+            var inputs = row.querySelectorAll('.j-input');
+            data.push({
+                timestamp: row.dataset.timestamp || Date.now(),
+                date: dateVal,
+                details: inputs[0] ? inputs[0].value : '',
+                afRec: inputs[1] ? inputs[1].value : '',
+                afCom: inputs[2] ? inputs[2].value : '',
+                usRec: inputs[3] ? inputs[3].value : '',
+                usCom: inputs[4] ? inputs[4].value : '',
+                afWith: inputs[5] ? inputs[5].value : '',
+                usWith: inputs[6] ? inputs[6].value : ''
+            });
+        });
+        localStorage.setItem('journalCache', JSON.stringify(data));
+    } catch (e) { console.error('خطا در ذخیره روزنامچه:', e); }
+}
+var debouncedSaveJournal = debounce(saveJournalData, 800);
+
+function loadJournalData() {
+    var stored = localStorage.getItem('journalCache');
+    if (stored) {
+        try {
+            var data = JSON.parse(stored);
+            var ol = data.length;
+            data = cleanOldRecords(data);
+            if (data.length !== ol) localStorage.setItem('journalCache', JSON.stringify(data));
+            if (data.length > 0) {
+                data.forEach(function(rowData) { addJournalRow(rowData); });
+                requestAnimationFrame(function() { scrollJournalToBottom(); });
+            }
+        } catch(e) { console.error('خطا در بارگذاری روزنامچه:', e); }
+    }
+}
+
+function addJournalRow(data) {
+    var tbody = document.getElementById('journalBody');
+    var rowCount = tbody.rows.length + 1;
+    var yVal, mVal, dVal;
+    var today = new Date();
+    var parts = new Intl.DateTimeFormat('fa-IR-u-nu-latn',{year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(today);
+    if (data && data.date) {
+        var dParts = data.date.split('/');
+        if (dParts.length === 3) { yVal = dParts[0]; mVal = dParts[1]; dVal = dParts[2]; }
+    }
+    if (!yVal) {
+        yVal = parts.find(function(p){return p.type==='year'}).value;
+        mVal = parts.find(function(p){return p.type==='month'}).value;
+        dVal = parts.find(function(p){return p.type==='day'}).value;
+    }
+    var timestamp = data ? data.timestamp : Date.now();
+    var row = tbody.insertRow();
+    row.dataset.timestamp = timestamp;
+
+    var yOpts = '', mOpts = '', dOpts = '';
+    for (var i=0; i<11; i++) { var yv = 1400+i; yOpts += '<option value="'+yv+'" '+(yVal==yv?'selected':'')+'>'+tP(yv)+'</option>'; }
+    months.forEach(function(m, idx) { var v = (idx+1).toString().padStart(2,'0'); mOpts += '<option value="'+v+'" '+(mVal==v?'selected':'')+'>'+m+'</option>'; });
+    for (var j=1; j<=31; j++) { var dv = j.toString().padStart(2,'0'); dOpts += '<option value="'+dv+'" '+(dVal==dv?'selected':'')+'>'+tP(j)+'</option>'; }
+
+    var d = data || {};
+    row.innerHTML = '<td class="checkbox-cell"><input type="checkbox" class="custom-checkbox row-check"></td>'
+        + '<td>' + rowCount + '</td>'
+        + '<td><div class="date-picker-grid"><select class="j-sel-y">' + yOpts + '</select><select class="j-sel-m">' + mOpts + '</select><select class="j-sel-d">' + dOpts + '</select></div></td>'
+        + '<td><input type="text" class="j-input" placeholder="تفصیلات" value="' + (d.details || '') + '"></td>'
+        + '<td><input type="text" class="j-num j-input" placeholder="۰" dir="ltr" value="' + (d.afRec || '') + '"></td>'
+        + '<td><input type="text" class="j-num j-input" placeholder="۰" dir="ltr" value="' + (d.afCom || '') + '"></td>'
+        + '<td><input type="text" class="j-num j-input" placeholder="۰" dir="ltr" value="' + (d.usRec || '') + '"></td>'
+        + '<td><input type="text" class="j-num j-input" placeholder="۰" dir="ltr" value="' + (d.usCom || '') + '"></td>'
+        + '<td><input type="text" class="j-num j-input" placeholder="۰" dir="ltr" value="' + (d.afWith || '') + '"></td>'
+        + '<td><input type="text" class="j-num j-input" placeholder="۰" dir="ltr" value="' + (d.usWith || '') + '"></td>'
+        + '<td style="display:flex;gap:5px;justify-content:center;align-items:center;"><button class="action-btn" title="ذخیره به عنوان تصویر" onclick="saveJournalRow(this)"><span class="material-symbols-outlined">photo_camera</span></button><span class="material-symbols-outlined del-row-btn" onclick="confirmDeleteJournalRow(this)">delete</span></td>';
+
+    row.querySelectorAll('.date-picker-grid select').forEach(function(sel) { sel.addEventListener('change', debouncedSaveJournal); });
+    row.querySelectorAll('.j-num').forEach(function(input) {
+        input.addEventListener('input', function() { formatNumberInput(this, true); debouncedSaveJournal(); });
+        if (input.value) input.value = formatNumPersian(tE(input.value));
+    });
+    row.querySelectorAll('.j-input:not(.j-num)').forEach(function(input) { input.addEventListener('input', debouncedSaveJournal); });
+    row.querySelectorAll('.j-input, .date-picker-grid select').forEach(function(el) { el.addEventListener('blur', saveJournalData); });
+    if (!data) requestAnimationFrame(function() { scrollJournalToBottom(); });
+}
+
+function confirmDeleteJournalRow(btn) {
+    var row = btn.closest('tr');
+    showConfirmModal('حذف سطر', 'آیا مطمئن هستید که می‌خواهید این سطر را حذف کنید؟', function() {
+        row.parentNode.removeChild(row);
+        reindexJournal();
+        saveJournalData();
+        showMsg('سطر با موفقیت حذف شد');
+    });
+}
+function reindexJournal() {
+    var rows = document.getElementById('journalBody').getElementsByTagName('tr');
+    for (var i = 0; i < rows.length; i++) rows[i].cells[1].innerText = i + 1;
+}
+function toggleSelectAll(source) {
+    document.querySelectorAll('.row-check').forEach(function(cb) { cb.checked = source.checked; });
+}
+
+async function exportCombinedJournalImage(dataArray) {
+    var tpl = $('journalTemplate');
+    var tbody = $('jt_tbody');
+    tbody.innerHTML = '';
+    dataArray.forEach(function(data) {
+        var tr = document.createElement('tr');
+        var dateStr = data.date ? tP(data.date) : '-';
+        tr.innerHTML = '<td>' + dateStr + '</td>'
+            + '<td class="jt-details-cell">' + (data.details || '-') + '</td>'
+            + '<td class="jt-num-cell">' + (data.afRec || '۰') + '</td>'
+            + '<td class="jt-num-cell">' + (data.afCom || '۰') + '</td>'
+            + '<td class="jt-num-cell">' + (data.usRec || '۰') + '</td>'
+            + '<td class="jt-num-cell">' + (data.usCom || '۰') + '</td>'
+            + '<td class="jt-num-cell">' + (data.afWith || '۰') + '</td>'
+            + '<td class="jt-num-cell">' + (data.usWith || '۰') + '</td>';
+        tbody.appendChild(tr);
+    });
+    tpl.style.position = 'absolute';
+    tpl.style.left = '0';
+    tpl.style.top = '0';
+    tpl.style.zIndex = '-9999';
+    tpl.style.display = 'block';
+    try {
+        var canvas = await html2canvas(tpl, {scale:2, backgroundColor:'#fff', useCORS:true});
+        var link = document.createElement('a');
+        link.download = 'Journal-Combined.jpg';
+        link.href = canvas.toDataURL('image/jpeg', 0.9);
+        link.click();
+        showMsg('تصویر ترکیبی ذخیره شد');
+    } catch(e) { console.error(e); showMsg('خطا در ذخیره تصویر', true); }
+    finally { tpl.style.position = 'fixed'; tpl.style.left = '-9999px'; }
+}
+
+function saveJournalRow(btn) {
+    var row = btn.closest('tr');
+    var ySel = row.querySelector('.j-sel-y'), mSel = row.querySelector('.j-sel-m'), dSel = row.querySelector('.j-sel-d');
+    var dateVal = (ySel && mSel && dSel) ? (ySel.value + '/' + mSel.value + '/' + dSel.value) : '';
+    var inputs = row.querySelectorAll('.j-input');
+    exportCombinedJournalImage([{
+        date: dateVal,
+        details: inputs[0].value,
+        afRec: inputs[1].value,
+        afCom: inputs[2].value,
+        usRec: inputs[3].value,
+        usCom: inputs[4].value,
+        afWith: inputs[5].value,
+        usWith: inputs[6].value
+    }]);
+}
+
+function saveSelectedJournalRows() {
+    var selectedData = [];
+    document.querySelectorAll('#journalBody tr').forEach(function(row) {
+        var cb = row.querySelector('.row-check');
+        if (cb && cb.checked) {
+            var ySel = row.querySelector('.j-sel-y'), mSel = row.querySelector('.j-sel-m'), dSel = row.querySelector('.j-sel-d');
+            var dateVal = (ySel && mSel && dSel) ? (ySel.value + '/' + mSel.value + '/' + dSel.value) : '';
+            var inputs = row.querySelectorAll('.j-input');
+            selectedData.push({
+                date: dateVal,
+                details: inputs[0].value,
+                afRec: inputs[1].value,
+                afCom: inputs[2].value,
+                usRec: inputs[3].value,
+                usCom: inputs[4].value,
+                afWith: inputs[5].value,
+                usWith: inputs[6].value
+            });
+        }
+    });
+    if (selectedData.length === 0) {
+        showMsg('لطفا حداقل یک ردیف را انتخاب کنید', true);
+    } else {
+        exportCombinedJournalImage(selectedData);
+    }
+}
+
+// ==========================================================
+// اجرای اولیه
+// ==========================================================
+window.onload = function() {
+    var savedPage = null;
+    try { savedPage = localStorage.getItem('activePage'); } catch(e) {}
+    if (savedPage && VALID_PAGES.indexOf(savedPage) !== -1 && $('page-' + savedPage)) {
+        showPage(savedPage);
+    } else {
+        showPage('remittance');
+    }
+
+    populateDates();
+    initCustomSelects($('page-remittance'));
+    updateReceipt();
+
+    $('amount').addEventListener('input', function() { formatNumberInput(this, true); updateReceipt(); });
+    $('remNum').addEventListener('input', function() { this.value = tP(tE(this.value)); updateReceipt(); });
+    ['sName','rName','remPre','cur','y','m','d'].forEach(function(id) {
+        var el = $(id);
+        if (el) { el.addEventListener('change', updateReceipt); el.addEventListener('input', updateReceipt); }
+    });
+
+    initPdfSelects();
+    setUp('file_front', 'up_front');
+    setUp('file_back', 'up_back');
+    var pAmountEl = $('p_amount');
+    if (pAmountEl) pAmountEl.addEventListener('input', function() { formatNumberInput(this, true); });
+    ['p_sContact','p_rContact'].forEach(function(id) {
+        var el = $(id);
+        if (el) el.addEventListener('input', function() { this.value = tP(tE(this.value).replace(/\D/g, '')); });
+    });
+    var pRemNumEl = $('p_remNum');
+    if (pRemNumEl) pRemNumEl.addEventListener('input', function() { this.value = tP(tE(this.value)); });
+
+    initEditorApp();
+    loadJournalData();
+
+    window.addEventListener('beforeunload', function() { saveJournalData(); });
+    window.onclick = function() { document.querySelectorAll('.sel-c.open').forEach(function(x) { x.classList.remove('open'); }); };
+};
+</script>
+</body>
+</html>
